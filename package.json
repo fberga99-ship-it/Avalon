@@ -1,6 +1,0 @@
-{
-  "name": "avalon",
-  "version": "1.0.0",
-  "scripts": { "start": "node avalon.js" },
-  "engines": { "node": ">=18" }
-}
