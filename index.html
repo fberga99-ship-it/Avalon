@@ -1,0 +1,52 @@
+<!doctype html><html lang="it"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Avalon</title><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Karla:wght@400;700&display=swap" rel="stylesheet"><style>
+:root{--bg:#121a2e;--panel:#1c2742;--ink:#eee8da;--mute:#9aa4bd;--gold:#d8b45a;--red:#8f3440;--blue:#2f6178}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{background:radial-gradient(circle at 50% 0,#263558,var(--bg) 60%);color:var(--ink);font:16px Karla,sans-serif;display:flex;flex-direction:column;gap:10px;height:100dvh;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));max-width:460px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center}
+h1,h2,b.ic,.card{font-family:'Cormorant Garamond',serif}h1{font-size:28px;color:var(--gold)}h2{font-size:34px;line-height:1.1;text-align:center}
+#main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px}#main>:first-child{margin-top:auto}#main>:last-child{margin-bottom:auto}
+button,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid #ffffff1f;border-radius:12px;padding:10px;min-height:46px;flex-shrink:0}
+input{text-align:center}button:disabled{opacity:.4}
+.on{border:2px solid var(--gold);background:#3a3550}
+.pri{background:var(--gold);color:var(--bg);font-weight:700;border:0}
+.role{border-color:var(--gold);min-height:64px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.c{text-align:center}.m{color:var(--mute);text-align:center}
+.q{display:flex;justify-content:space-around}.q b{width:44px;height:44px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center}
+.w{background:var(--blue)}.l{background:var(--red)}.card{min-height:130px;font-size:24px}.ic{font-size:44px;text-align:center;letter-spacing:4px}
+</style><header><h1>Avalon</h1><button id="snd">🔇 Voce</button></header><div id="main"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S,id=localStorage.avId||'',code=localStorage.avCode||'',voice=false,spoken=0,open=false,last='',flip=false,phase='';
+function speak(){if(!voice||!S)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(S.text);u.lang='it-IT';speechSynthesis.speak(u)}
+$('#snd').onclick=()=>{voice=!voice;$('#snd').textContent=voice?'🔊 Voce':'🔇 Voce';voice?speak():speechSynthesis.cancel()};
+async function post(url,body){const res=await fetch(url,{method:'POST',body:JSON.stringify(body)});const d=await res.json();if(d.error)alert(d.error);return d}
+async function go(type,x){await post('/api/game?u=a',{code,id,type,...x});poll()}
+async function enter(make){const name=$('#nm').value,c=$('#cd').value.toUpperCase();const d=await post('/api/game?u=join',{name,code:make?null:c});if(d.id){id=localStorage.avId=d.id;code=localStorage.avCode=d.code;poll()}}
+function leave(){id=code='';delete localStorage.avId;delete localStorage.avCode;S=null;last='';home()}
+function home(){$('#main').innerHTML='<p class="ic">🏰</p><h2>Chi merita la tua fiducia?</h2><p class="m">Da 5 a 10 amici, ognuno con il proprio telefono.</p><input id="nm" maxlength="14" placeholder="Il tuo nome"><button class="pri" onclick="enter(true)">Crea una stanza</button><input id="cd" maxlength="4" placeholder="Codice stanza"><button onclick="enter()">Entra nella stanza</button>'}
+const btn=(label,call,extra='')=>'<button onclick="'+call+'" '+extra+'>'+label+'</button>';
+function draw(){const P=S.players,f=S.phase;let h='';
+ if(f==='lobby'){h+='<p class="m">Codice della stanza</p><b class="ic">'+S.code+'</b><div class="g">'+P.map(p=>'<span>⚜️ '+esc(p.name)+'</span>').join('')+'</div><p>Base: 🧙 Merlino, 🗡️ Assassino, 🛡️ servitori, 🐍 seguaci</p><div class="g">'+
+  [['percival','🏹 Percival'],['morgana','🔮 Morgana'],['mordred','👑 Mordred'],['oberon','🌑 Oberon']].map(([k,l])=>btn(l,"go('opt',{role:'"+k+"'})",(S.opt[k]?'class="on" ':'')+(S.host?'':'disabled'))).join('')+'</div>'+(S.host?btn('Inizia la partita',"go('start')",'class="pri"'):'')+btn('Esci da questo telefono','leave()')}
+ else{
+  h+='<div class="q">'+S.sizes.map((s,i)=>'<b class="'+(S.results[i]===true?'w':S.results[i]===false?'l':'')+'">'+s+(i===3&&P.length>=7?'*':'')+'</b>').join('')+'</div><h2 style="font-size:24px">'+esc(S.text)+'</h2><p class="c">Rifiuti '+S.rejects+'/5 <span id="t"></span></p>';
+  const r=S.role;
+  h+=btn(open?r.icon+' '+r.name+' ('+(r.evil?'Male':'Bene')+')<br>'+r.info[0]+(r.info[1].length?': '+r.info[1].map(esc).join(', '):''):'👁️ Mostra il mio ruolo','open=!open;draw()','class="role"');
+  const pick=f==='team'&&S.me===S.leader,kill=f==='assassin'&&r.id==='assassino';
+  h+='<div class="g">'+P.map((p,i)=>btn((i===S.leader?'👑 ':'')+(S.team.includes(i)?'⚔️ ':'')+esc(p.name)+(S.votes?(S.votes[i]?' 👍':' 👎'):'')+(p.reveal?'<br>'+p.reveal:''),pick?"go('pick',{i:"+i+"})":kill?"go('kill',{i:"+i+"})":'',(S.team.includes(i)?'class="on" ':'')+(pick||kill?'':'style="pointer-events:none"'))).join('')+'</div>';
+  if(f==='roles')h+=btn(P[S.me].ready?'In attesa degli altri':'Pronto',"go('ready')",'class="pri"');
+  if(f==='team'&&S.host)h+=btn('Procedi al voto',"go('openVote')",'class="pri" '+(S.team.length===S.size?'':'disabled'));
+  if(f==='vote')h+=S.voted?'<p class="c">Voto registrato</p>':'<div class="g">'+btn('👍 Approvo',"go('vote',{yes:true})")+btn('👎 Rifiuto',"go('vote',{yes:false})")+'</div>';
+  if(f==='quest'&&S.team.includes(S.me)){const c=[btn('🏆<br>Successo',"go('card',{ok:true})",'class="card w"'),btn('💀<br>Fallimento',"go('card',{ok:false})",'class="card l" '+(r.evil?'':'disabled'))];if(flip)c.reverse();h+=S.played?'<p class="c">Carta consegnata</p>':'<div class="g">'+c.join('')+'</div>'}
+  if(S.host&&(f==='voted'||f==='result'))h+=btn('Continua',"go('next')",'class="pri"');
+  if(S.host&&f==='end')h+=btn('Nuova partita',"go('again')",'class="pri"');
+ }
+ $('#main').innerHTML=h;tick()}
+function tick(){const t=$('#t');if(t&&S&&S.phase==='team')t.textContent='⏳ '+Math.floor(S.left/60)+':'+String(S.left%60).padStart(2,'0')}
+async function poll(){if(!id)return;const d=await(await fetch('/api/game?u=s&code='+code+'&id='+id)).json();if(d.error)return leave();S=d;
+ if(d.phase!==phase){phase=d.phase;open=false;flip=Math.random()<.5}
+ const k=JSON.stringify({...d,left:0});if(k!==last){last=k;draw()}else tick();
+ if(d.n!==spoken){spoken=d.n;speak()}}
+id?poll():home();setInterval(()=>poll().catch(()=>{}),2000);
+</script></html>
